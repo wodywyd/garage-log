@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Garage Log</title>
+<meta name="theme-color" content="#1c1d20">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garage Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a carmaker's connected-car app — calm, dark, confident, few words
+   IDEA: the vehicle status screen on your phone, but fed by your own service log
+   PICTURE: vehicle hero over a gray-to-charcoal fade, alert banner, tile grid
+   COLOUR and TYPE: charcoal #1c1d20 / tile #27282c, white ink, warning red, service orange, link blue; Saira
+   LAYOUT: phone-width column, top bar, screens swapped in place, fixed bottom tab bar */
+:root{color-scheme:dark;--bg:#1c1d20;--bar:#232427;--tile:#27282c;--tile2:#2f3034;--line:#38393e;--ink:#fff;--mute:#9b9da3;--red:#e3211f;--redt:#ff5a58;--org:#ff9500;--blue:#3d9df5;--grn:#4cc27a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#111214}
+body{margin:0;color:var(--ink);font:17px/1.4 Saira,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 16px 10px;position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line)}
+.top.home{background:linear-gradient(#9a9a9c,#8e8e90);border:0;position:relative}
+.top.blk{background:#000;border:0}
+#syncdot{position:absolute;top:9px;right:7px;width:9px;height:9px;border-radius:50%;background:#6b6c70;border:2px solid #000}#syncdot[data-s=synced]{background:var(--grn)}#syncdot[data-s=syncing]{background:var(--blue)}#syncdot[data-s=error],#syncdot[data-s=offline]{background:var(--org)}
+.top h1{margin:0;text-align:center;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top button{height:44px;display:grid;place-items:center}
+.upd{text-align:center;color:var(--mute);font-size:15px;padding:10px 16px;background:#18191b}
+.home+.upd{background:#8e8e90;color:#fff;padding-top:0}
+</style>
+<header class="top" id="top"></header>
+<div class="upd" id="upd"></div>
+
+<style>
+.hero{background:linear-gradient(#939393 0%,#6b6c6e 40%,#303134 78%,var(--bg) 100%);padding:6px 16px 0}
+.banner{display:flex;gap:18px;align-items:center;background:#3a3b3f;border-radius:10px;padding:14px 16px;width:100%;text-align:left;box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+.banner .ic{width:48px;height:48px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--red)}
+.banner b{display:block;font-size:20px}.banner span{color:#c9cacd;font-size:16px}
+.photo{position:relative;margin:10px -16px 0;min-height:200px}
+.photo img{display:block;width:100%;height:auto;aspect-ratio:900/515;object-fit:cover;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 74%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 74%,transparent 100%)}
+.photo .car{display:block;width:86%;margin:20px auto 0;height:auto}
+.phbtn{position:absolute;left:16px;bottom:18px;display:flex;gap:6px;align-items:center;background:rgba(20,20,22,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:99px;padding:0 14px;min-height:36px;font-size:14px;font-weight:600}
+.phbtn svg{width:18px;height:18px}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:16px}
+.tile{background:var(--tile);border-radius:10px;padding:18px 18px 16px;text-align:left;min-height:152px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.tile b{font-size:20px;line-height:1.15;display:block}.tile .sub{color:var(--mute);font-size:16px}
+.tile .bad,.tile .c-o{color:var(--redt)}.tile .warn,.tile .c-s{color:var(--org)}.tile .ok,.tile .c-g{color:var(--grn)}
+.big{font-size:clamp(26px,7.6vw,44px);white-space:nowrap;font-weight:600;line-height:1;text-align:right}.big small{font-size:18px;font-weight:500;margin-left:4px}
+.icons{display:flex;gap:6px;align-items:center}.icons svg{width:30px;height:30px}
+.row2 svg{width:24px;height:24px}.row2{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.minis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-content:start}
+.mini{background:var(--tile);border-radius:10px;min-height:76px;display:grid;place-items:center}
+.mini svg{width:30px;height:30px}.mini.white{background:#fff;color:#111}
+.wide{grid-column:1/-1;min-height:0}
+.span2{grid-row:span 2}
+.recent{display:flex;gap:14px;align-items:center}.recent svg{color:var(--mute)}
+</style>
+<style>
+.gwrap{position:relative;margin:0 0 14px}
+.gcard{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:linear-gradient(#8f8f91,#3a3b3e 70%,#26272a);text-align:left}
+.gcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gcard .ph{position:absolute;inset:8% 6% 22%;display:grid;place-items:center}.gcard .ph svg{width:100%;height:auto}
+.gcard::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(0,0,0,.78))}
+.gcard .nm{position:absolute;left:20px;right:70px;bottom:16px;z-index:1}
+.gcard .nm b{font-size:clamp(28px,8.4vw,38px);font-weight:600;line-height:1.05;display:block;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.gcard .nm span{color:#dcdde0;font-size:15px}
+.gcard .nm .pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;background:var(--red)}
+.gx{position:absolute;top:14px;right:14px;z-index:2;width:46px;height:46px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.gx svg{width:22px;height:22px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.chips button{min-height:46px;border-radius:12px;background:#fff;color:#111;font-size:17px;font-weight:500}
+.chips button[aria-pressed=true]{background:#4a74c4;color:#fff}
+.gadd{width:100%;min-height:96px;border-radius:14px;border:2px dashed #4a4b50;color:var(--mute);font-size:18px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:center}
+.scanv{background:#000;margin-bottom:-84px;padding-bottom:84px;min-height:calc(100vh - 60px)}
+.shero{position:relative;height:clamp(220px,62vw,320px);overflow:hidden}
+.shero img,.shero .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5}
+.shero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.2),transparent 40%,#000)}
+.shero p{position:absolute;left:24px;right:24px;bottom:18px;z-index:1;font-size:clamp(19px,5.4vw,24px);line-height:1.3;margin:0}
+.lights{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:22px 16px 8px}
+.lt{display:grid;justify-items:center;gap:6px;font-size:11px;color:#77787c}
+.lt i{width:100%;aspect-ratio:1;border-radius:50%;border:2px solid #454547;display:grid;place-items:center;color:#4b4b4d;transition:.2s}
+.lt i svg{width:56%;height:56%;stroke-width:1.8}
+.lt[aria-pressed=true]{color:#fff}.lt[aria-pressed=true] i{border-color:var(--org);color:var(--org);box-shadow:0 0 20px rgba(255,149,0,.35)}
+.lt.red[aria-pressed=true] i{border-color:var(--red);color:var(--redt);box-shadow:0 0 20px rgba(227,33,31,.4)}
+.brow{display:flex;gap:12px;padding:8px 16px 0}
+.bbox{display:flex;align-items:center;gap:8px;border:2px solid #454547;border-radius:10px;padding:4px 12px;flex:1;max-width:220px;color:#77787c}
+.bbox svg{width:34px;height:34px}.bbox input{background:none;border:0;width:100%;min-height:44px;font-size:18px;color:#fff;padding:0}
+.bbox.low{border-color:var(--org);color:var(--org)}
+.ring{display:grid;place-items:center;width:min(78vw,380px);aspect-ratio:1;border-radius:50%;border:3px solid #fff;margin:28px auto 8px;font-size:clamp(24px,7vw,30px);text-align:center;line-height:1.2;transition:transform .15s}
+.ring:active{transform:scale(.97)}.ring small{display:block;font-size:15px;color:var(--mute);margin-top:6px}
+.sfields{padding:0 16px}
+.ldot{display:inline-flex;gap:4px;vertical-align:middle}.ldot svg{width:20px;height:20px}
+</style>
+<style>
+.bud{background:linear-gradient(135deg,#2e3035,#232427);border-radius:14px;padding:20px 18px}
+.bud .lbl{display:block;color:var(--mute);font-size:15px}.bud b{display:block;font-size:clamp(32px,9.6vw,46px);line-height:1.1;margin:4px 0 6px;font-weight:600}
+.bars{margin-top:16px;display:grid;gap:10px}
+.br{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;font-size:14px}
+.br>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.br i{height:8px;background:#3a3b40;border-radius:9px;overflow:hidden}.br em{display:block;height:100%;background:var(--org);border-radius:9px}
+.br .n{color:var(--mute);white-space:nowrap}
+.sh .tot{color:var(--mute);font-weight:600;white-space:nowrap}
+.it.nt{grid-template-columns:52px minmax(0,1fr) auto}
+.it .th{width:52px;height:38px;border-radius:7px;object-fit:cover;background:#3a3b40;display:grid;place-items:center;color:var(--mute)}
+.it .th svg{width:24px;height:24px}
+.it span.car{font-size:14px}
+.it .cost{font-weight:600;white-space:nowrap;font-size:16px}
+.risk .it .cost{color:var(--org)}
+.cbox{background:var(--tile);border-radius:10px;padding:12px 14px;margin:0 0 14px;display:flex;justify-content:space-between;gap:10px}
+.cbox span{color:var(--mute)}
+</style>
+<style>
+.homev{background:#000;margin-bottom:-84px;padding:14px 16px 84px;min-height:calc(100vh - 60px)}
+.hchips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px 18px;padding:2px 16px 4px;scrollbar-width:none}
+.hchips::-webkit-scrollbar{display:none}
+.hchips button{flex:none;scroll-snap-align:start;min-height:44px;padding:0 13px;border-radius:12px;background:#fff;color:#111;font-size:15px;font-weight:500;display:flex;gap:8px;align-items:center}
+.hchips button[aria-selected=true]{background:#4a74c4;color:#fff}
+.hchips .cnt{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.hgrp{margin-bottom:22px}.hgrp.tight{margin-bottom:0}
+.hcard{aspect-ratio:16/9.5;margin-bottom:6px}
+.hcard .nm{right:20px}
+.hcard .pill{background:var(--red)}.hcard .pill.ok{background:var(--grn)}.hcard .pill.warn{background:var(--org)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.hgrid .hcard{aspect-ratio:4/3.6}.hgrid .hcard .nm b{font-size:17px}.hgrid .hcard .nm span{font-size:13px}.hgrid .hcard .nm{left:12px;right:12px;bottom:10px}
+.it.hr{grid-template-columns:40px minmax(0,1fr) auto;padding:14px 0}
+.it.hr svg{width:26px;height:26px}
+.hint{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;color:var(--blue);font-weight:600}.hint svg{width:22px;height:22px}
+.rnote{margin:0 0 10px 54px;font-size:14px}
+.homev .wbtn{border-radius:12px}
+.homev .bud{margin-bottom:4px}
+</style>
+<style>
+.qlog{background:var(--tile);border-radius:12px;padding:16px;margin:16px 0}.qlog .qh{font-size:19px}
+.qlog label{margin-top:12px}.qlog .wbtn{margin-top:18px;min-height:52px;font-size:18px}
+.cmp.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.cmp button{background:var(--tile);border-radius:10px;padding:12px 10px;text-align:left;display:block;min-height:96px}
+.cmp button b{font-size:16px}.cmp button span{font-size:13px;color:var(--mute)}
+.tabbar button[data-tab=dash] svg{width:36px;height:36px}
+</style>
+<main id="view"></main>
+
+<style>
+.sec{padding:26px 16px 6px}.sec+.sec{padding-top:34px}
+.sh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:6px}
+.sh h2{margin:0;font-size:28px;font-weight:700;text-transform:uppercase;line-height:1.1}
+.sh button{color:var(--blue);font-weight:700;text-transform:uppercase;font-size:17px;min-height:44px}
+.sub2{color:var(--mute);font-weight:700;text-transform:uppercase;font-size:16px;margin:18px 0 0}
+.issues{background:var(--tile);margin:0 -16px;padding:0 16px}
+.it{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;padding:18px 0;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it b{font-size:19px;font-weight:600;display:block}.it span{color:var(--mute);font-size:16px;display:block}
+.it .r{color:var(--mute);font-size:17px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.c-o,.it .c-o{color:var(--redt)}.c-s,.it .c-s{color:var(--org)}.c-g,.it .c-g{color:var(--grn)}.c-n{color:var(--mute)}
+.seg{display:flex;background:var(--tile);border-radius:10px;padding:4px;gap:4px;margin-top:6px}
+.seg button{flex:1;min-height:42px;border-radius:7px;font-weight:600;font-size:15px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#fff;color:#111}
+</style>
+
+<style>
+.det{padding:34px 16px 24px}
+.det .bigi{display:grid;place-items:center;margin:10px 0 34px}.det .bigi svg{width:96px;height:96px;stroke-width:1.4}
+.det h2{font-size:clamp(26px,7vw,32px);line-height:1.15;margin:0 0 18px}
+.rule{width:36px;height:2px;background:#fff;margin:0 0 22px}
+.det h3{margin:22px 0 0;font-size:20px}.det .due{font-size:20px;margin:2px 0 12px}
+.det p{margin:0 0 14px;color:#e4e5e7}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:18px 0}
+.cmp div{background:var(--tile);border-radius:10px;padding:14px}
+.cmp i{font-style:normal;color:var(--mute);font-size:14px;text-transform:uppercase;font-weight:700;display:block}
+.cmp b{display:block;font-size:20px;margin:4px 0}.cmp span{color:var(--mute);font-size:15px}
+.cmp .sel{box-shadow:inset 0 0 0 2px #fff}
+.cta{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);padding:16px}
+.wbtn{display:block;width:100%;background:#fff;color:#111;border-radius:6px;min-height:58px;font-size:20px;font-weight:700;text-transform:uppercase}
+.gbtn{display:block;width:100%;border:1px solid #5a5b60;border-radius:6px;min-height:50px;font-weight:600;margin-top:10px}
+</style>
+
+<style>
+.frm{padding:22px 16px}.frm label{display:block;color:var(--mute);font-size:14px;font-weight:600;text-transform:uppercase;margin:16px 0 6px}
+.frm input,.frm select{width:100%;min-height:52px;background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:18px}
+.frm .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.frm .wbtn{margin-top:26px}
+.empty{color:var(--mute);padding:20px 0}
+.srcs li{margin:8px 0;color:var(--mute)}.srcs a{color:var(--blue)}
+.note{color:var(--mute);font-size:15px}
+.toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));white-space:nowrap;transform:translateX(-50%);background:#fff;color:#111;border-radius:8px;padding:10px 16px;font-weight:600;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-start;justify-content:center}.sheet[hidden]{display:none}
+.sheet>div{background:var(--bar);width:min(560px,100%);border-radius:0 0 14px 14px;padding:calc(20px + env(safe-area-inset-top)) 16px 20px;max-height:88vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.sheet h2{margin:0 0 8px;font-size:22px}
+.vbtn{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
+.vbtn small{display:block;color:var(--mute);font-size:15px}
+</style>
+
+<style>
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(560px,100%);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bar);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:10}
+.tabbar button{display:grid;justify-items:center;gap:4px;color:#c6c7ca;font-size:11px;min-height:56px;position:relative}
+.tabbar button svg{width:32px;height:32px}
+.tabbar button[aria-current=page]{color:#fff}.tabbar button[aria-current=page]::after{content:"";position:absolute;bottom:-4px;width:32px;height:3px;border-radius:2px;background:#fff}
+</style>
+<nav class="tabbar" id="tabs" aria-label="Sections"></nav>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="application/json" id="state" data-own>{"active":null,"vehicles":[],"log":[],"gsort":"recent"}</script>
+<script data-own>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=JSON.parse($('#state').textContent);
+const fmt=n=>n==null||isNaN(n)?'—':Math.round(n).toLocaleString('en-US');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addMo=(s,mo)=>{const d=pd(s);d.setMonth(d.getMonth()+mo);return d};
+const moBetween=(a,b)=>(b-a)/(1000*60*60*24*30.44);
+const fmo=d=>d.toLocaleDateString('en-US',{month:'long'})+', '+d.getFullYear();
+const fdate=s=>{const d=pd(s);return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()};
+
+const T={
+bmw:[
+['oil','Engine oil & filter','Engine',[10000,12,'Condition Based Service (CBS) schedule'],[5000,12,'5–7.5k; BMW Longlife-approved synthetic'],'BMW cut CBS from 15k to 10k for 2014+ cars. Owners keeping the car past warranty run shorter.'],
+['ofh','Oil filter housing & gaskets','Engine',null,[5000,null,'Inspect every oil change'],'Plastic housing doubles as the oil cooler mount. Cracks and gasket leaks (oil, coolant or both) are the B58’s best-known failure.'],
+['plugs','Spark plugs','Engine',[60000,72,'CBS schedule'],[40000,null,'30–40k, sooner if tuned'],'Inspect coil boots for oil while you’re in there.'],
+['vcg','Valve cover / PCV','Engine',null,[null,null,'Watch for leaks 60–100k'],'The PCV is built into the valve cover, so a failure usually means replacing the whole cover. Signs: smoke, oil smell, oil-soaked plugs.'],
+['belt','Serpentine belt & tensioner','Engine',null,[60000,null,'~60k'],'Part of the common enthusiast 60k service kit.'],
+['coolset','Expansion tank, thermostat & water pump','Cooling',null,[80000,null,'Replace as a set ~80k'],'The B58 community widely recommends doing these together before they fail. The plastic tank is the usual first leak.'],
+['cool','Coolant','Cooling',[null,null,'Lifetime; change only during repairs'],[60000,60,'~60k / 5 yrs'],''],
+['trans','ZF 8HP fluid & pan/filter','Drivetrain',[null,null,'BMW: lifetime fill'],[50000,96,'ZF spec ~50k / 8 yrs'],'ZF, which builds the transmission, publishes a service interval that BMW doesn’t. The filter is part of the pan.'],
+['xdrive','Front/rear diffs & transfer case (xDrive)','Drivetrain',[null,null,'Not scheduled (non-M)'],[60000,null,'~60k'],'Your car is xDrive, so all three apply. Part of the common enthusiast 60k service kit.'],
+['brakefl','Brake fluid','Brakes',[null,24,'First at 3 yrs, then every 2 yrs'],[null,24,'Every 2 yrs'],''],
+['air','Engine air filter','Filters',[null,null,'Per CBS display'],[30000,null,'~30k or when dirty'],''],
+['cabin','Cabin microfilter','Filters',[20000,24,'20k / 2 yrs'],[15000,12,'Yearly'],''],
+['tires','Tire rotation','Chassis',null,[7500,null,'5–7.5k if all four tires are the same size'],'Skip if your car has a staggered setup (wider rear tires).'],
+],
+srx:[
+['oil','Engine oil & filter','Engine',[null,12,'When Oil Life Monitor says (often 7.5k+), at least yearly'],[5000,6,'5k with dexos1 5W-30'],'The LFX V6 is known for timing chain stretch, widely blamed on long oil-monitor intervals.'],
+['tires','Tire rotation','Chassis',[7500,null,'With each oil change'],[5000,null,'Every oil change'],''],
+['trans','6T70 transmission fluid','Drivetrain',[100000,null,'100k normal; 50k severe (heat, hills, towing)'],[40000,null,'Drain & fill every 30–45k (BITOG)'],'No pan, just a drain plug, so a drain & fill only swaps about 4–5 qt; repeat drain & fills replace more of the fluid.'],
+['awd','Rear drive module / transfer case (AWD)','Drivetrain',[null,null,'Check manual (AWD only)'],[50000,null,'~50k'],'Cheap and simple fluid change. Skip if FWD.'],
+['plugs','Spark plugs','Engine',[100000,null,'100k (SRX owner manual)'],[100000,null,'100k is fine with iridium plugs'],'Rear-bank plugs sit under the intake plenum, so do the plenum gasket at the same time. General guidance.'],
+['cool','Coolant (DEX-COOL)','Cooling',[150000,60,'150k or 5 yrs'],[100000,60,'~100k or 5 yrs'],''],
+['air','Engine air filter','Filters',[50000,null,'50k (SRX owner manual)'],[25000,null,'25–30k or when dirty'],''],
+['cabin','Cabin air filter','Filters',[22500,null,'Per manual'],[15000,12,'Yearly'],'A clogged one hurts AC airflow.'],
+['brakefl','Brake fluid','Brakes',[null,null,'Not scheduled; inspect'],[null,36,'Every 2–3 yrs'],''],
+['chain','Timing chain watch','Engine',null,null,'Check for P0008 / P0016–P0019 codes and startup rattle. Changing oil on time is the best prevention.'],
+],
+gen:[
+['oil','Engine oil & filter','Engine',[7500,12,'Most modern synthetic: 7.5–10k or per oil monitor'],[5000,6,'5k is the common enthusiast standard'],''],
+['tires','Tire rotation','Chassis',[7500,null,'With each oil change'],[5000,null,'Every oil change'],''],
+['trans','Automatic transmission fluid','Drivetrain',[100000,null,'Often 100k, sometimes "lifetime"'],[40000,null,'30–50k drain & fill'],'Enthusiast and shop consensus: "lifetime" fluid still breaks down.'],
+['plugs','Spark plugs','Engine',[100000,null,'Typically 60–100k'],[60000,null,'Earlier on turbo/supercharged engines'],''],
+['cool','Coolant','Cooling',[100000,60,'Typically 100–150k or 5 yrs'],[60000,60,'~60k or 5 yrs'],''],
+['brakefl','Brake fluid','Brakes',[null,36,'Often 2–3 yrs or not listed'],[null,24,'Every 2 yrs'],''],
+['air','Engine air filter','Filters',[30000,null,'Typically 30–50k'],[20000,null,'Inspect each oil change'],''],
+['cabin','Cabin air filter','Filters',[20000,null,'Typically 15–25k'],[15000,12,'Yearly'],''],
+['diffs','Differential / transfer case','Drivetrain',[null,null,'Check manual'],[50000,null,'30–60k'],''],
+['battery','Battery test','Electrical',[null,12,'Test yearly; expect about 4–5 yrs of life'],[null,12,'Test yearly'],''],
+]};
+const GROUPS=['Engine','Fuel','Cooling','Drivetrain','Brakes','Filters','Chassis','Electrical'];
+const V=()=>S.vehicles.find(v=>v.id===S.active)||S.vehicles[0]||(S.vehicles.push({id:'v'+Date.now().toString(36),name:'My car',sub:'Generic schedule',tpl:'gen',odo:null,plan:'enth'}),S.vehicles[0]);
+const items=v=>T[v.tpl]||T.gen;
+const itemOf=(v,id)=>items(v).find(i=>i[0]===id);
+
+// line icons
+const P={
+oil:'<path d="M2.5 9.2l3.3 2.1"/><path d="M5.8 11.3V16h10.4l5.3-8.6-6.2 3.9H5.8"/><path d="M9.5 11.3V9.2h3M8.8 9.2h4.4"/><path d="M21.9 12.6c0 .7-.4 1.1-.8 1.1s-.8-.4-.8-1.1.8-1.6.8-1.6.8.9.8 1.6z"/>',
+car:'<path d="M3 15v-2.5l2-1 2.5-3.5h8l3.5 3.5 2 .6V15"/><circle cx="7" cy="15.5" r="1.8"/><circle cx="17" cy="15.5" r="1.8"/><path d="M8.8 15.5h6.4M3 15h2.2M18.8 15H21"/>',
+drop:'<path d="M12 3.5s6 6.6 6 10.5a6 6 0 0 1-12 0c0-3.9 6-10.5 6-10.5z"/>',
+therm:'<path d="M10 4.5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><path d="M12 10v6"/><path d="M16.5 6h3M16.5 9h3"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/>',
+brake:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M5 7.5A8 8 0 0 1 9.5 4.4"/>',
+filter:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
+tire:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5v4.5M12 16v4.5M3.5 12H8M16 12h4.5"/>',
+plug:'<path d="M12 2.5v3"/><rect x="9" y="5.5" width="6" height="5" rx="1"/><path d="M10 10.5h4v6l-2 2-2-2z"/><path d="M12 18.5v3"/>',
+bolt:'<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
+warn:'<path d="M12 4L2.5 20h19z"/><path d="M12 10v5M12 17.6v.1"/>',
+check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/>',
+list:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>',
+plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+back:'<path d="M15 4.5L7.5 12l7.5 7.5"/>',
+chev:'<path d="M9 5l7 7-7 7"/>',
+cars:'<path d="M2.5 16v-2l1.8-.9 2.2-3h7l3 3 1.8.6V16"/><circle cx="6" cy="16.3" r="1.5"/><circle cx="15" cy="16.3" r="1.5"/><path d="M8 7.5l1.6-2.2h6.6l2.8 2.8 2.2.7v3"/>',
+cel:'<path d="M5 9.5h2.5V8H10V6.5h4V8h3l1.8 2H21v5.5h-2.2L17 17.5H8.5L6.5 15.5H5z"/><path d="M2.5 10.5v4M2.5 12.5H5"/>',
+abs:'<circle cx="12" cy="12" r="6.3"/><path d="M4.4 6.3a9.5 9.5 0 0 0 0 11.4M19.6 6.3a9.5 9.5 0 0 1 0 11.4"/><text x="12" y="14.1" font-size="5.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Saira,sans-serif">ABS</text>',
+airbag:'<circle cx="8.5" cy="4.8" r="1.9"/><path d="M8.3 8.3l-.8 6.2 4.5.6 2.2 5M7.5 14.5L6 20.5M9 9.5l3.6 1.8"/><circle cx="17.3" cy="8.6" r="3.2"/>',
+steer:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.3"/><path d="M3.7 10.6c2.7-.9 5.4-1.3 8.3-1.3s5.6.4 8.3 1.3M12 14.3v6.2"/>',
+batt:'<rect x="3" y="7.5" width="18" height="11.5" rx="1.5"/><path d="M6.5 7.5V5.5h3v2M14.5 7.5V5.5h3v2M6.5 13.2h3.5M14 13.2h3.5M15.75 11.5v3.4"/>',
+garage:'<path d="M3 10l9-6 9 6v10.5H3z"/><path d="M7 20.5v-7h10v7M7 16.5h10"/>',
+scan:'<rect x="4.5" y="7" width="15" height="10.5" rx="2"/><path d="M8 7V4.5h8V7M8.5 11h.01M12 11h.01M15.5 11h.01M9 14.5h6"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
+home:'<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+wrench:'<path d="M14.5 4.5a4.5 4.5 0 0 0-4.3 5.9L4 16.6 7.4 20l6.2-6.2a4.5 4.5 0 0 0 5.9-4.3l-2.7 2.7-2.8-.4-.4-2.8z"/>',
+bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+cam:'<path d="M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>',
+cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+odo:'<path d="M3 12h13M12 7.5l4.5 4.5-4.5 4.5M20 6v12M4 6v12"/>',
+};
+const ic=(n,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||P.gear}</svg>`;
+const iconFor=it=>it[0]==='oil'?'oil':it[0]==='plugs'?'plug':it[0]==='tires'?'tire':it[0]==='battery'?'bolt':it[0]==='brakefl'?'brake':({Engine:'car',Cooling:'therm',Drivetrain:'gear',Brakes:'brake',Filters:'filter',Chassis:'tire',Electrical:'bolt',Fuel:'drop'})[it[2]];
+
+function interval(it,plan){
+  const f=it[3],e=it[4];
+  if(plan==='factory')return f?{mi:f[0],mo:f[1]}:null;
+  if(plan==='enth')return e?{mi:e[0],mo:e[1]}:null;
+  const m=(a,b)=>a==null?b:b==null?a:Math.min(a,b);
+  if(!f&&!e)return null;return{mi:m(f&&f[0],e&&e[0]),mo:m(f&&f[1],e&&e[1])};
+}
+function ivFor(v,it){const c=(v.custom||{})[it[0]];return c?{mi:c[0],mo:c[1]}:interval(it,v.plan)}
+function lastOf(v,id){return S.log.filter(l=>l.veh===v.id&&l.item===id).sort((a,b)=>(b.mi||0)-(a.mi||0)||b.date.localeCompare(a.date))[0]}
+function status(v,it){
+  const last=lastOf(v,it[0]),iv=ivFor(v,it);
+  if(!iv||(iv.mi==null&&iv.mo==null))return{k:'i',last,txt:last?'Last done '+fdate(last.date):'Inspect as needed'};
+  if(!last)return{k:'n',last,txt:'No record yet'};
+  let over=false,soon=false,date=null,mi=null,overMi=0;
+  if(iv.mi!=null&&last.mi!=null&&v.odo!=null){mi=last.mi+iv.mi-v.odo;if(mi<0){over=true;overMi=-mi}else if(mi<=Math.max(1000,iv.mi*.1))soon=true}
+  if(iv.mo!=null){date=addMo(last.date,iv.mo);const left=moBetween(new Date(),date);if(left<0)over=true;else if(left<=1)soon=true}
+  let txt;
+  if(over)txt='Overdue'+(overMi?' by '+fmt(overMi)+' mi':'')+(date&&date<new Date()?' · was due '+fmo(date):'');
+  else txt='Due '+[date?'in '+fmo(date):'',mi!=null?fmt(mi)+' mi':''].filter(Boolean).join(' or ');
+  if(!over&&iv.mi!=null&&v.odo==null)txt='Due at '+fmt(last.mi+iv.mi)+' mi'+(date?' or '+fmo(date):'');
+  return{k:over?'o':soon?'s':'g',last,txt,date,mi};
+}
+const ivTxt=x=>{if(!x)return['Not scheduled',''];const t=[x[0]!=null?fmt(x[0])+' mi':'',x[1]!=null?(x[1]%12===0?x[1]/12+' yr':x[1]+' mo'):''].filter(Boolean).join(' / ');return[t||'No fixed interval',x[2]||'']};
+const allStatus=v=>items(v).map(it=>({it,s:status(v,it)}));
+
+const CAR=`<svg class="car" viewBox="0 0 400 150" aria-hidden="true"><defs><linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3c40"/><stop offset="1" stop-color="#0d0d0f"/></linearGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#8d9196"/><stop offset="1" stop-color="#3c3f44"/></linearGradient><radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="200" cy="128" rx="185" ry="14" fill="url(#sh)"/><path d="M28 104c0-14 6-22 22-26l58-10c22-18 46-30 84-31 40-1 70 8 104 30l44 8c18 4 26 12 28 26l1 10c0 5-3 8-8 8H38c-6 0-10-4-10-9z" fill="url(#bd)"/><path d="M122 68c18-15 40-24 70-25v25zM200 43c30 0 54 8 80 25h-80z" fill="url(#gl)"/><path d="M30 98h340" stroke="#55575c" stroke-width="1.2"/><g fill="#1b1c1f" stroke="#55575c" stroke-width="2"><circle cx="100" cy="112" r="24"/><circle cx="302" cy="112" r="24"/></g><g fill="none" stroke="#a9adb2" stroke-width="2.5"><circle cx="100" cy="112" r="14"/><circle cx="302" cy="112" r="14"/></g></svg>`;
+const picker=document.createElement('input');picker.type='file';picker.accept='image/*';picker.hidden=true;document.body.appendChild(picker);
+picker.addEventListener('change',()=>{const f=picker.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const W=Math.min(1000,im.width),H=Math.round(im.height*W/im.width),c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);V().photo=c.toDataURL('image/jpeg',.8);picker.value='';render();save();toast('Photo updated')};im.onerror=()=>toast('Couldn\'t read that image');im.src=r.result};r.readAsDataURL(f)});
+const LIGHTS=[['cel','Check engine','org'],['abs','ABS','org'],['airbag','Airbag','red'],['steer','Steering','org'],['warn','Warning','org']];
+const lname=id=>(LIGHTS.find(l=>l[0]===id)||[,id])[1];
+const lastScan=v=>(S.scans||[]).filter(x=>x.veh===v.id).sort((a,b)=>b.t-a.t)[0];
+let draft={lights:[],batt:'',codes:'',notes:''};
+const yearOf=v=>{const m=String(v.sub+' '+v.name).match(/\b(19|20)\d{2}\b/);return m?+m[0]:0};
+const photoOf=v=>v.photo&&/^data:image\//.test(v.photo)?v.photo:null;
+// typical independent-shop cost ranges in USD [low, high]
+const COST={
+bmw:{oil:[100,180],ofh:[600,785],plugs:[425,940],vcg:[700,1200],belt:[200,400],coolset:[1500,2500],cool:[150,250],trans:[600,1000],xdrive:[300,500],brakefl:[100,180],air:[60,120],cabin:[60,120],tires:[30,60]},
+srx:{oil:[80,130],tires:[30,60],trans:[150,250],awd:[150,300],plugs:[420,580],cool:[150,250],air:[50,90],cabin:[50,90],brakefl:[100,150]},
+gen:{oil:[70,130],tires:[30,60],trans:[200,400],plugs:[200,500],cool:[150,250],brakefl:[100,150],air:[40,90],cabin:[40,90],diffs:[150,300],battery:[150,300]}};
+// known big-ticket failures: [name, mileage window lo, hi, cost lo, hi, note]
+const RISK={
+bmw:[['Oil filter housing / gasket',50000,120000,600,785,'The B58 plastic housing cracks or its gaskets leak oil or coolant.'],['Valve cover with built-in PCV',60000,120000,700,1200,'A leak or PCV failure means replacing the whole cover.']],
+srx:[['Timing chains',70000,120000,2100,5500,'The 3.6 V6 is known for chain stretch at 70k–120k. Codes P0008/P0017 or a startup rattle are the warning signs.']],
+gen:[]};
+const costOf=(v,id)=>(COST[v.tpl]||COST.gen)[id]||null;
+const $r=c=>c?'$'+c[0].toLocaleString('en-US')+'–$'+c[1].toLocaleString('en-US'):'';
+let route={v:'dash'},hist=[],homeTab='alerts';
+function go(r,push=true){if(push)hist.push(route);route=r;render();scrollTo(0,0)}
+function back(){route=hist.pop()||{v:'dash'};render();scrollTo(0,0)}
+const TABS=[['garage','garage','Garage'],['home','car','Vehicle'],['dash','home','Home'],['status','list','Status'],['history','clock','History']];
+
+function planFor(v){
+  const amy=v.amy||12000,out=[];
+  const y0=yearOf(v),age=y0?(new Date().getFullYear()-y0)*12:null;
+  const doneIds=new Set(items(v).filter(it=>lastOf(v,it[0])).map(it=>it[0]));
+  for(const it of items(v)){
+    if(['ofh','vcg','chain','delta'].includes(it[0]))continue;
+    const s=status(v,it),c=costOf(v,it[0]),iv=ivFor(v,it);
+    let b=null,when=s.txt;
+    if(s.k==='o'||s.k==='s')b='now';
+    else if(s.k==='g'){
+      let m=s.date?moBetween(new Date(),s.date):Infinity;
+      if(s.mi!=null)m=Math.min(m,s.mi/(amy/12));
+      if(m<=6)b='six';else if(m<=12)b='year';
+      if(b)when='Due in about '+Math.max(1,Math.round(m))+' month'+(Math.round(m)>1?'s':'');
+    }else if(s.k==='n'&&iv){
+      const byMi=iv.mi!=null&&v.odo!=null&&v.odo>=iv.mi*.9,byMo=iv.mo!=null&&age!=null&&age>=iv.mo;
+      if(byMi||byMo){b='unk';when=byMi?'No record yet · likely due by mileage':'No record yet · likely due by age'}
+    }
+    if(b)out.push({v,it,s,c,b,when});
+  }
+  for(const r of (RISK[v.tpl]||[])){
+    const linked=r[0].startsWith('Water pump')?'coolset':r[0].startsWith('Oil filter')?'ofh':r[0].startsWith('Valve')?'vcg':r[0].startsWith('Timing')?'chain':null;
+    if(linked&&doneIds.has(linked))continue;
+    if(v.odo!=null&&v.odo>=r[1]-15000)out.push({v,risk:r,c:[r[3],r[4]],b:'risk',when:(v.odo>r[2]?'Past the usual '+fmt(r[1])+'–'+fmt(r[2])+' mi window · if never done, keep money aside':v.odo>=r[1]?'You’re in the usual window ('+fmt(r[1])+'–'+fmt(r[2])+' mi)':'Usually starts around '+fmt(r[1])+' mi')});
+  }
+  return out;
+}
+function render(){
+  const v=V(),st=allStatus(v),o=st.filter(x=>x.s.k==='o'),s=st.filter(x=>x.s.k==='s');
+  const titles={dash:'Home',garage:'Garage',home:esc(v.name),status:'Vehicle Status',log:'Log a Service',history:'Service History',info:'Where intervals come from',detail:'Details'};
+  const isHome=route.v==='home';
+  $('#top').className='top'+(isHome?' home':'')+(route.v==='dash'?' blk':'');
+  $('#top').innerHTML=(route.v==='detail'?`<button data-back aria-label="Back">${ic('back')}</button>`:route.v==='garage'?`<button data-sheet="settings" aria-label="Settings">${ic('gear')}</button>`:isHome?`<button data-tab="status" aria-label="Vehicle issues" style="position:relative">${ic('bell')}${o.length+s.length?'<span style="position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red)"></span>':''}</button>`:`<span></span>`)+`<h1>${titles[route.v]}</h1>`+(isHome||route.v==='status'?`<button data-sheet="veh" aria-label="Switch vehicle">${ic('cars')}</button>`:route.v==='garage'?`<button data-sheet="veh" aria-label="Add vehicle">${ic('plus')}</button>`:route.v==='dash'?`<button data-sheet="settings" aria-label="Settings and sync" style="position:relative">${ic('gear')}<span id="syncdot" data-s="${syncState}"></span></button>`:'<span></span>');
+  $('#upd').textContent=v.odo!=null?'Mileage updated '+(v.odoDate?fdate(v.odoDate):'')+' · '+fmt(v.odo)+' mi':'Tap Mileage to enter the current odometer';
+  $('#upd').hidden=!(isHome||route.v==='status');
+  $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" ${route.v===t[0]||(route.v==='detail'&&t[0]==='status')||((route.v==='log'||route.v==='info')&&t[0]==='home')?'aria-current="page"':''}>${ic(t[1])}<span>${t[2]}</span></button>`).join('');
+  const V_=$('#view');
+  if(route.v==='dash'){
+    const all=S.vehicles.flatMap(planFor);
+    const sum=xs=>xs.reduce((a,x)=>[a[0]+(x.c?x.c[0]:0),a[1]+(x.c?x.c[1]:0)],[0,0]);
+    const ofV=(v,f)=>all.filter(x=>x.v===v&&f(x));
+    const isAlert=x=>x.b==='now';
+    const isUp=x=>x.b==='six'||x.b==='year'||x.b==='unk';
+    const counts={alerts:all.filter(isAlert).length,upcoming:all.filter(isUp).length,repairs:all.filter(x=>x.b==='risk').length,recent:S.log.length};
+    const TABS2=[['alerts','Alerts'],['upcoming','Upcoming'],['budget','Budget'],['repairs','Repairs'],['recent','Recent']];
+    const sel=homeTab;
+    const card=(v,line,pill)=>{const p=photoOf(v);return `<button class="gcard hcard" data-v="${esc(v.id)}" data-go="home">${p?`<img src="${esc(p)}" alt="">`:`<span class="ph">${CAR}</span>`}<span class="nm"><b>${esc(v.name)}</b><span>${line}</span>${pill||''}</span></button>`};
+    const irow=(x,car)=>{const id=x.it?x.it[0]:null,k=x.b==='now'?(x.s.k==='o'?'o':'s'):x.b==='unk'?'s':x.b==='risk'?'s':'g';
+      return `<button class="it hr" data-v="${esc(x.v.id)}" ${id?`data-go="detail" data-id="${esc(id)}"`:'data-go="home"'}><span class="c-${k}">${ic(x.it?iconFor(x.it):'warn')}</span><span><b>${esc(x.it?x.it[1]:x.risk[0])}</b><span class="${k==='o'||k==='s'?'c-'+k:''}">${esc(x.when)}</span>${car?`<span class="car">${esc(x.v.name)}</span>`:''}</span><span class="cost">${x.c?$r(x.c):''}</span></button>`};
+    const needOdo=v=>v.odo==null?`<button class="hint" data-v="${esc(v.id)}" data-go="home">${ic('odo')} Add mileage to see what's due</button>`:'';
+    let body='';
+    if(sel==='alerts'){
+      body=S.vehicles.map(v=>{const xs=ofV(v,isAlert);const o=xs.filter(x=>x.s.k==='o').length;
+        const line=xs.length?(o?o+' overdue':'')+(o&&xs.length-o?' · ':'')+(xs.length-o?(xs.length-o)+' due soon':''):v.odo==null?'Mileage needed':'Nothing urgent';
+        const pill=xs.length?`<span class="pill">${xs.length} alert${xs.length>1?'s':''}</span>`:v.odo==null?'<span class="pill warn">Add mileage</span>':'<span class="pill ok">All good</span>';
+        return `<div class="hgrp">${card(v,esc(line),pill)}${needOdo(v)}${xs.map(x=>irow(x)).join('')}</div>`}).join('')
+        +(counts.alerts?'':`<p class="empty">Nothing overdue or due soon. Check <b>Upcoming</b> for what's next.</p>`);
+    }else if(sel==='upcoming'){
+      const ord={now:0,six:1,year:2,unk:3};
+      body=S.vehicles.map(v=>{const xs=ofV(v,isUp).sort((a,b)=>ord[a.b]-ord[b.b]);const unk=xs.filter(x=>x.b==='unk').length;
+        return `<div class="hgrp">${card(v,esc(xs.length?xs.length+' service'+(xs.length>1?'s':'')+' in the next year':v.odo==null?'Mileage needed':'Nothing in the next year'),unk?`<span class="pill warn">${unk} not logged</span>`:'')}${needOdo(v)}
+        ${['six','year','unk'].map(b=>{const g=xs.filter(x=>x.b===b);return g.length?`<p class="sub2">${{six:'Next 6 months',year:'6–12 months',unk:'Probably due · no record yet'}[b]}</p>${g.map(x=>irow(x)).join('')}`:''}).join('')}</div>`}).join('');
+    }else if(sel==='budget'){
+      const due=all.filter(x=>x.b!=='risk'),t=sum(due),r=sum(all.filter(x=>x.b==='risk'));
+      const big=all.filter(x=>x.c&&x.c[1]>=400).sort((a,b)=>b.c[1]-a.c[1]);
+      body=`<div class="bud"><span class="lbl">Next 12 months</span><b>${t[1]?$r(t):'$0'}</b><span class="lbl">Scheduled and likely-due services${r[1]?` · plus ${$r(r)} if a known repair hits`:''}</span></div>
+      <div class="hgrid">${S.vehicles.map(v=>{const s=sum(due.filter(x=>x.v===v));return card(v,esc(s[1]?$r(s)+' this year':'$0 this year'))}).join('')}</div>
+      <div class="sh" style="margin-top:22px"><h2>High-cost items</h2></div><p class="note" style="margin:0 0 4px">Anything over about $400, most expensive first.</p>
+      ${big.map(x=>irow(x,true)).join('')||'<p class="empty">No high-cost items coming up.</p>'}`;
+    }else if(sel==='repairs'){
+      body=`<p class="note" style="margin:0 0 14px">Not scheduled maintenance: common failures for these engines at your mileage. Good to have money set aside.</p>`+
+      S.vehicles.map(v=>{const xs=ofV(v,x=>x.b==='risk');return `<div class="hgrp">${card(v,esc(xs.length?$r(sum(xs))+' at risk':v.odo==null?'Mileage needed':'No known issues in your mileage range'))}${needOdo(v)}${xs.map(x=>irow(x)+`<p class="note rnote">${esc(x.risk[5])}</p>`).join('')}</div>`}).join('');
+    }else{
+      const L=[...S.log].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+      body=`<button class="wbtn" data-tab="log" style="margin-bottom:18px">+ Log a service</button>`+
+      (L.length?L.map(l=>{const v=S.vehicles.find(x=>x.id===l.veh);if(!v)return'';const it=itemOf(v,l.item)||[l.item,l.item,'Engine'];const p=photoOf(v);
+        return `<button class="it nt" data-v="${esc(v.id)}" data-go="detail" data-id="${esc(it[0])}">${p?`<img class="th" src="${esc(p)}" alt="">`:`<span class="th">${ic('car')}</span>`}<span><b>${esc(it[1])}</b><span>${fdate(l.date)}${l.mi!=null?' · '+fmt(l.mi)+' mi':''}${l.cost?' · $'+(+l.cost).toFixed(0):''}</span><span class="car">${esc(v.name)}</span></span><span class="r">${ic('chev')}</span></button>`}).join(''):'<p class="empty">Nothing logged yet. Each service you log makes the forecasts more accurate.</p>');
+    }
+    V_.innerHTML=`<div class="homev">${!S.log.length&&S.vehicles.length===1&&S.vehicles[0].name==='My car'?`<button class="banner" data-sheet="settings" style="margin-bottom:16px"><span class="ic" style="background:#4a74c4">${ic('plus')}</span><span><b>Welcome to Garage Log</b><span>Sign in to sync, or restore your backup file</span></span></button>`:''}<div class="hchips" role="tablist">${TABS2.map(t=>`<button role="tab" data-htab="${t[0]}" aria-selected="${sel===t[0]}">${t[1]}${counts[t[0]]?`<span class="cnt">${counts[t[0]]}</span>`:''}</button>`).join('')}</div>
+    <div class="hbody">${body}</div>
+    <p class="note" style="padding:10px 0 24px">Costs are typical independent-shop ranges. Each car's schedule setting (factory or enthusiast) decides its due dates.</p></div>`;
+  }
+  else if(route.v==='home'){
+    const bad=o.length,warn=s.length,nt=st.filter(x=>x.s.k==='n').length;
+    const lit=null;
+    const ban=lit?['Warning light on',lit.map(lname).join(', ')+' · Check now','var(--red)','warn']:bad?[bad>1?'Multiple issues':'Service overdue','Check now','var(--red)','warn']:warn?['Service due soon','Check now','var(--org)','warn']:nt===st.filter(x=>x.s.k!=='i').length?['Start your log','Log past services to track them','#55565b','plus']:['All services on track','View status','var(--grn)','check'];
+    const next=st.filter(x=>'osg'.includes(x.s.k)).sort((a,b)=>({o:0,s:1,g:2})[a.s.k]-({o:0,s:1,g:2})[b.s.k]||((a.s.date||Infinity)-(b.s.date||Infinity)))[0];
+    const stTxt=bad?`<span class="bad">${bad>1?'Multiple issues':'1 item overdue'}</span>`:warn?`<span class="warn">Check soon</span>`:`<span class="ok">No issues</span>`;
+    const icons=[...o,...s].slice(0,4).map(x=>`<span class="c-${x.s.k}">${ic(iconFor(x.it))}</span>`).join('')||`<span class="c-g">${ic('check')}</span>`;
+    const L=S.log.filter(l=>l.veh===v.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    const Li=L&&itemOf(v,L.item);
+    V_.innerHTML=`<div class="hero"><button class="banner" data-tab="status"><span class="ic" style="background:${ban[2]}">${ic(ban[3])}</span><span><b>${ban[0]}</b><span>${ban[1]}</span></span></button>
+    <div class="photo">${v.photo&&/^data:image\//.test(v.photo)?`<img src="${esc(v.photo)}" alt="${esc(v.name)}">`:CAR}
+      <button class="phbtn" data-photo>${ic('cam')}<span>${v.photo?'Change photo':'Add a photo'}</span></button></div></div>
+    <div class="tiles">
+      <button class="tile" data-tab="status"><span><b>Status</b>${stTxt}</span><span class="icons">${icons}</span></button>
+      <button class="tile" data-sheet="odo"><span><b>Mileage</b><span class="sub">${v.odoDate?'Updated '+fdate(v.odoDate):'Tap to set'}</span></span><span class="row2"><span>${ic('odo')}</span><span class="big">${v.odo!=null?fmt(v.odo):'—'}<small>mi</small></span></span></button>
+      <div class="minis"><button class="mini" data-tab="history" aria-label="Service history">${ic('clock')}</button><button class="mini white" data-tab="log" aria-label="Log a service">${ic('plus')}</button>
+        <button class="mini" data-sheet="plan" style="grid-column:1/-1" aria-label="Change schedule"><span style="display:flex;gap:10px;align-items:center">${ic('cal')}<span style="font-weight:600">${{factory:'Factory',enth:'Enthusiast',strict:'Whichever first'}[v.plan]}</span></span></button></div>
+      <button class="tile" ${next?`data-detail="${esc(next.it[0])}"`:'data-tab="log"'}><span><b>Next service</b><span class="sub ${next&&next.s.k!=='g'?'c-'+next.s.k:''}">${next?esc(next.it[1]):'Nothing tracked yet'}</span></span><span class="row2"><span class="${next?'c-'+next.s.k:''}">${ic(next?iconFor(next.it):'wrench')}</span><span class="sub" style="text-align:right">${next?esc(next.s.txt):'Log a service'}</span></span></button>
+      <button class="tile wide" data-tab="history"><span><b>Last service</b><span class="sub">${L?esc(Li?Li[1]:L.item)+' · '+fdate(L.date)+(L.mi!=null?' · '+fmt(L.mi)+' mi':''):'Nothing logged yet'}</span></span></button>
+    </div>
+    <section class="sec" style="padding-top:4px"><button class="gbtn" data-sheet="vedit">Edit ${esc(v.name)} · ${esc(v.sub)}</button></section>`;
+  }
+  else if(route.v==='status'){
+    const row=x=>`<button class="it" data-detail="${esc(x.it[0])}"><span class="c-${x.s.k}">${ic(iconFor(x.it))}</span><span><b>${esc(x.it[1])}</b><span class="${x.s.k==='o'||x.s.k==='s'?'c-'+x.s.k:''}">${esc(x.s.txt)}</span></span><span class="r">${ic('chev')}</span></button>`;
+    const ord=(a,b)=>(a.s.date||Infinity)-(b.s.date||Infinity);
+    const ok=st.filter(x=>x.s.k==='g').sort(ord),nt=st.filter(x=>x.s.k==='n'),insp=st.filter(x=>x.s.k==='i');
+    V_.innerHTML=`<section class="sec"><div class="seg" role="group" aria-label="Schedule">${['factory','enth','strict'].map(p=>`<button data-plan="${p}" aria-pressed="${v.plan===p}">${{factory:'Factory',enth:'Enthusiast',strict:'Whichever first'}[p]}</button>`).join('')}</div></section>
+    <section class="sec"><div class="sh"><h2>Vehicle issues</h2></div>${o.length||s.length?`<div class="issues">${o.length?`<p class="sub2">Overdue</p>${o.map(row).join('')}`:''}${s.length?`<p class="sub2">Check soon</p>${s.map(row).join('')}`:''}</div>`:`<p class="empty">No overdue or upcoming services.</p>`}</section>
+    <section class="sec"><div class="sh"><h2>Services</h2></div>${ok.map(row).join('')||'<p class="empty">Nothing tracked yet. Open an item below and log when it was last done.</p>'}
+      <div class="it" style="cursor:default"><span>${ic('odo')}</span><span><b>Mileage</b><span>${v.odoDate?'Updated '+fdate(v.odoDate):'Not set'}</span></span><button class="r" data-sheet="odo" style="color:var(--mute)">${v.odo!=null?fmt(v.odo)+' mi':'Set'}</button></div></section>
+    ${nt.length?`<section class="sec"><div class="sh"><h2>Not tracked yet</h2></div>${nt.map(row).join('')}</section>`:''}
+    ${insp.length?`<section class="sec"><div class="sh"><h2>Inspect</h2></div>${insp.map(row).join('')}</section>`:''}<section class="sec"><button class="gbtn" data-tab="info">${ic('book')}&nbsp; Where these intervals come from</button></section>`;
+  }
+  else if(route.v==='detail'){
+    const it=itemOf(v,route.id);if(!it){route={v:'status'};return render()}
+    const x=status(v,it),f=ivTxt(it[3]),e=ivTxt(it[4]),cu=(v.custom||{})[it[0]],c=costOf(v,it[0]);
+    const L=S.log.filter(l=>l.veh===v.id&&l.item===it[0]).sort((a,b)=>b.date.localeCompare(a.date));
+    const head=x.k==='o'?`Your ${esc(v.name)} is overdue for this`:x.k==='s'?`Your ${esc(v.name)} needs this soon`:x.k==='n'?'Log when this was last done':esc(it[1]);
+    const cuTxt=cu?[cu[0]!=null?fmt(cu[0])+' mi':'',cu[1]!=null?cu[1]+' mo':''].filter(Boolean).join(' / '):'';
+    V_.innerHTML=`<div class="det"><div class="bigi c-${x.k==='i'?'n':x.k}">${ic(iconFor(it))}</div><h2>${head}</h2><div class="rule"></div>
+    <h3>${esc(it[1])}</h3><div class="due c-${x.k==='i'?'n':x.k}">${esc(x.txt)}</div>
+    ${it[5]?`<p>${esc(it[5])}</p>`:''}
+    <form class="frm qlog" id="ql"><b class="qh">Add a record</b>
+      <div class="two"><div><label for="qd">Date done</label><input id="qd" type="date" value="${today()}"></div><div><label for="qm">Mileage</label><input id="qm" inputmode="numeric" value="${v.odo!=null?v.odo:''}" placeholder="e.g. 79,300"></div></div>
+      <div class="two"><div><label for="qc">Cost ($)</label><input id="qc" inputmode="decimal" placeholder="Optional"></div><div><label for="qw">Done by</label><select id="qw"><option>DIY</option><option>Shop</option><option>Dealer</option></select></div></div>
+      <label for="qn">Notes / parts</label><input id="qn" placeholder="Brand, part numbers, what you found">
+      <button class="wbtn" type="button" data-submit="ql">Save record</button></form>
+    ${c?`<div class="cbox"><span>Typical shop cost</span><b>${$r(c)}</b></div>`:''}
+    <p class="sub2" style="margin:20px 0 8px">Interval · tap to choose</p>
+    <div class="cmp three">
+      <button class="${!cu&&v.plan==='factory'?'sel':''}" data-plan="factory"><i>Factory</i><b>${esc(f[0])}</b><span>${esc(f[1])}</span></button>
+      <button class="${!cu&&v.plan==='enth'?'sel':''}" data-plan="enth"><i>Enthusiast</i><b>${esc(e[0])}</b><span>${esc(e[1])}</span></button>
+      <button class="${cu?'sel':''}" data-sheet="iv"><i>Your own</i><b>${cu?esc(cuTxt):'Set…'}</b><span>${cu?'Only for this service':'Custom miles or months'}</span></button>
+    </div>
+    <p class="note">Factory and Enthusiast switch the whole ${esc(v.name)} schedule. "Your own" changes just this service.</p>
+    <div class="sh" style="margin-top:22px"><h2 style="font-size:22px">History</h2></div>
+    ${L.length?L.map(l=>`<button class="it" data-edit="${esc(l.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${fdate(l.date)}${l.mi!=null?' · '+fmt(l.mi)+' mi':''}</b><span>${esc([l.who,l.cost?'$'+(+l.cost).toFixed(2):'',l.notes].filter(Boolean).join(' · '))||'Tap to add details'}</span></span><span class="r" style="color:var(--blue)">Edit ${ic('chev')}</span></button>`).join(''):'<p class="empty">No records yet. Add one above.</p>'}
+    </div>`;
+  }
+  else if(route.v==='log'){
+    V_.innerHTML=`<form class="frm" id="f"><p class="note">${esc(v.name)} · ${esc(v.sub)}</p>
+    <label for="fi">Service</label><select id="fi">${GROUPS.map(g=>{const its=items(v).filter(i=>i[2]===g);return its.length?`<optgroup label="${g}">${its.map(i=>`<option value="${esc(i[0])}" ${route.item===i[0]?'selected':''}>${esc(i[1])}</option>`).join('')}</optgroup>`:''}).join('')}</select>
+    <div class="two"><div><label for="fd">Date</label><input id="fd" type="date" value="${today()}"></div><div><label for="fm">Mileage</label><input id="fm" inputmode="numeric" value="${v.odo!=null?fmt(v.odo):''}" placeholder="e.g. 79,300"></div></div>
+    <div class="two"><div><label for="fc">Cost ($)</label><input id="fc" inputmode="decimal" placeholder="Optional"></div><div><label for="fw">Done by</label><select id="fw"><option>DIY</option><option>Shop</option><option>Dealer</option></select></div></div>
+    <label for="fn">Notes / parts</label><input id="fn" placeholder="Brand, part numbers, what you found">
+    <button class="wbtn" type="button" data-submit="f">Save to log</button></form>`;
+  }
+  else if(route.v==='history'){
+    const L=S.log.filter(l=>l.veh===v.id).sort((a,b)=>b.date.localeCompare(a.date)||(b.mi||0)-(a.mi||0));
+    const tot=L.reduce((a,l)=>a+(+l.cost||0),0);
+    V_.innerHTML=`<section class="sec"><div class="sh"><h2>${esc(v.name)}</h2><button id="csv">Copy CSV</button></div><p class="note">${L.length} entries · $${tot.toFixed(2)} spent</p>
+    ${L.map(l=>{const it=itemOf(v,l.item)||[l.item,l.item,'Engine'];return`<button class="it" data-detail="${esc(it[0])}"><span>${ic(iconFor(it))}</span><span><b>${esc(it[1])}</b><span>${fdate(l.date)}${l.mi!=null?' · '+fmt(l.mi)+' mi':''}${l.cost?' · $'+(+l.cost).toFixed(2):''}${l.notes?' · '+esc(l.notes):''}</span></span><span class="r">${ic('chev')}</span></button>`}).join('')||'<p class="empty">Nothing logged for this vehicle yet.</p>'}</section>`;
+  }
+  else if(route.v==='garage'){
+    const sort=S.gsort||'recent';
+    const vs=[...S.vehicles].sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name):sort==='year'?(a,b)=>yearOf(b)-yearOf(a):(a,b)=>(b.seen||0)-(a.seen||0));
+    V_.innerHTML=`<section class="sec" style="padding-top:16px"><div class="chips" role="group" aria-label="Sort">${[['recent','By recent'],['name','By name'],['year','By year']].map(c=>`<button data-gsort="${c[0]}" aria-pressed="${sort===c[0]}">${c[1]}</button>`).join('')}</div>
+    ${vs.map(x=>{const st=allStatus(x),n=st.filter(y=>y.s.k==='o').length,lit=false;const p=photoOf(x);
+      return `<div class="gwrap"><button class="gcard" data-v="${esc(x.id)}" data-go="home">${p?`<img src="${esc(p)}" alt="">`:`<span class="ph">${CAR}</span>`}<span class="nm"><b>${esc(x.name)}</b><span>${esc(x.sub)}${x.odo!=null?' · '+fmt(x.odo)+' mi':''}</span>${n||lit?`<span class="pill">${lit?'Light on':n+' overdue'}</span>`:''}</span></button><button class="gx" data-rmveh="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">${ic('x')}</button></div>`}).join('')}
+    <button class="gadd" data-sheet="veh">${ic('plus')} Add a vehicle</button></section>`;
+  }
+  else if(route.v==='info'){
+    V_.innerHTML=`<section class="sec"><p class="note">Factory numbers come from owner's manuals and published maintenance schedules. Enthusiast numbers are what experienced owners commonly run on Bimmerpost, Bob Is The Oil Guy and specialist shops like FCP Euro. They're consensus, not gospel. Items marked "general guidance" are common shop practice rather than from one source.</p><ul class="srcs">${SR.map(s=>`<li><a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('')}</ul></section>`;
+  }
+}
+
+function sheet(kind,arg){
+  const v=V(),el=$('#sheetIn');
+  if(kind==='settings'){
+    const conf=!!(SB_URL&&SB_KEY);
+    el.innerHTML=`<h2>Settings</h2>
+    <p class="sub2" style="margin-top:14px">Sync</p>
+    ${!conf?`<p class="note">Sync isn't set up yet. Your data is saved on this device.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email)}</b> · ${{synced:'everything synced',syncing:'syncing…',offline:'offline, will sync when back online',error:'last sync failed, will retry'}[syncState]||''}</p><button class="gbtn" data-syncnow>Sync now</button><button class="gbtn" data-signout>Sign out on this device</button>`:
+    `<form class="frm" id="authf" style="padding:0"><p class="note">Sign in to share one log between your phone and PC.</p><label for="ae">Email</label><input id="ae" type="email" autocomplete="username"><label for="ap">Password</label><input id="ap" type="password" autocomplete="current-password" minlength="6">
+    <button class="wbtn" type="button" data-submit="authf">Sign in</button><button class="gbtn" type="button" data-signup>Create account (first time only)</button></form>`}
+    <p class="sub2" style="margin-top:22px">Backup</p>
+    <button class="gbtn" data-backup>Download a backup file</button><button class="gbtn" data-restore>Restore from a backup file</button>
+    <button class="gbtn" data-close style="margin-top:18px">Close</button>`}
+  if(kind==='edit'){const l=S.log.find(y=>y.id===arg);if(!l)return;const it=itemOf(v,l.item);
+    el.innerHTML=`<form class="frm" id="edf" data-id="${esc(l.id)}" style="padding:0"><h2>Edit record</h2><p class="note">${esc(it?it[1]:l.item)}</p>
+    <div class="two"><div><label for="ed">Date</label><input id="ed" type="date" value="${esc(l.date)}"></div><div><label for="em">Mileage</label><input id="em" inputmode="numeric" value="${l.mi!=null?l.mi:''}"></div></div>
+    <div class="two"><div><label for="ec">Cost ($)</label><input id="ec" inputmode="decimal" value="${l.cost!=null?l.cost:''}"></div><div><label for="ew">Done by</label><select id="ew">${['DIY','Shop','Dealer'].map(o=>`<option ${l.who===o?'selected':''}>${o}</option>`).join('')}</select></div></div>
+    <label for="en">Notes / parts</label><input id="en" value="${esc(l.notes)}">
+    <button class="wbtn" type="button" data-submit="edf">Save changes</button>
+    <button type="button" class="gbtn" data-rm="${esc(l.id)}" style="color:var(--redt)">Delete record</button><button type="button" class="gbtn" data-close>Cancel</button></form>`}
+  if(kind==='iv'){const it=itemOf(v,route.id),cu=(v.custom||{})[it[0]]||[];
+    el.innerHTML=`<form class="frm" id="ivf" style="padding:0"><h2>Your interval</h2><p class="note">${esc(it[1])} on your ${esc(v.name)}. Fill in either or both; whichever comes first counts.</p>
+    <div class="two"><div><label for="im">Every (miles)</label><input id="im" inputmode="numeric" value="${cu[0]!=null?cu[0]:''}" placeholder="e.g. 7500"></div><div><label for="io">Or every (months)</label><input id="io" inputmode="numeric" value="${cu[1]!=null?cu[1]:''}" placeholder="e.g. 12"></div></div>
+    <button class="wbtn" type="button" data-submit="ivf">Save interval</button>
+    ${cu.length?'<button type="button" class="gbtn" data-ivreset>Go back to the schedule</button>':''}<button type="button" class="gbtn" data-close>Cancel</button></form>`}
+  if(kind==='vedit'){
+    el.innerHTML=`<form class="frm" id="vef" style="padding:0"><h2>Edit vehicle</h2>
+    <label for="vn">Name</label><input id="vn" value="${esc(v.name)}">
+    <label for="vs">Details (year, engine…)</label><input id="vs" value="${esc(v.sub)}">
+    <div class="two"><div><label for="vo">Odometer (mi)</label><input id="vo" inputmode="numeric" value="${v.odo!=null?v.odo:''}"></div><div><label for="vy">Miles per year</label><input id="vy" inputmode="numeric" value="${v.amy||12000}"></div></div>
+    <button class="wbtn" type="button" data-submit="vef">Save</button>
+    <button type="button" class="gbtn" data-photo>${v.photo?'Change photo':'Add a photo'}</button><button type="button" class="gbtn" data-close>Cancel</button></form>`}
+
+  if(kind==='rmveh'){const x=S.vehicles.find(y=>y.id===arg);if(!x)return;const n=S.log.filter(l=>l.veh===x.id).length+(S.scans||[]).filter(l=>l.veh===x.id).length;el.innerHTML=`<h2>Remove ${esc(x.name)}?</h2><p class="note">This deletes the car${n?' and its '+n+' saved entr'+(n>1?'ies':'y'):''} from your log. It can't be undone.</p><button class="wbtn" data-rmvehok="${esc(x.id)}" style="background:var(--red);color:#fff;margin-top:16px">Remove</button><button class="gbtn" data-close>Cancel</button>`}
+  if(kind==='odo')el.innerHTML=`<form class="frm" id="odof" style="padding:0"><h2>Update mileage</h2><label for="oi">Current odometer (mi)</label><input id="oi" inputmode="numeric" value="${v.odo!=null?v.odo:''}"><label for="oy">Miles you drive per year (estimate)</label><input id="oy" inputmode="numeric" value="${v.amy||12000}"><button class="wbtn" type="button" data-submit="odof">Save</button><button type="button" class="gbtn" data-close>Cancel</button></form>`;
+  if(kind==='plan')el.innerHTML=`<h2>Plan due dates by</h2>${[['factory','Factory','What the manufacturer publishes'],['enth','Enthusiast','What experienced owners run'],['strict','Whichever comes first','The shorter of the two for each item']].map(p=>`<button class="vbtn" data-plan="${p[0]}"><span>${p[1]}<small>${p[2]}</small></span>${v.plan===p[0]?ic('check'):''}</button>`).join('')}<button class="gbtn" data-close>Close</button>`;
+  if(kind==='veh')el.innerHTML=`<h2>Your vehicles</h2>${S.vehicles.map(x=>`<button class="vbtn" data-v="${esc(x.id)}"><span>${esc(x.name)}<small>${esc(x.sub)}</small></span>${x.id===v.id?ic('check'):ic('chev')}</button>`).join('')}
+    <form class="frm" id="addf" style="padding:0"><label for="an">Add a vehicle</label><input id="an" placeholder="Name, e.g. Honda Civic"><div class="two"><div><label for="as">Year / engine</label><input id="as" placeholder="2018 · 1.5T"></div><div><label for="ao">Odometer</label><input id="ao" inputmode="numeric"></div></div><button class="gbtn" type="button" data-submit="addf">Add with generic schedule</button></form>
+    ${T[v.tpl]&&v.tpl!=='gen'?'':`<button class="gbtn" data-delveh style="color:var(--redt)">Remove ${esc(v.name)}</button>`}${v.photo?`<button class="gbtn" data-rmphoto>Remove photo of ${esc(v.name)}</button>`:''}<button class="gbtn" data-close>Close</button>`;
+  $('#sheet').hidden=false;const f=el.querySelector('input');if(kind==='odo'&&f)f.focus();
+}
+const closeSheet=()=>{$('#sheet').hidden=true};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)};
+
+// ---- storage + sync (standalone app) ----
+// Supabase project settings. Filled in once at setup; the anon key is safe to ship because
+// row-level security only lets a signed-in user read and write their own row.
+const SB_URL=window.GARAGE_CONFIG&&GARAGE_CONFIG.supabaseUrl||'';
+const SB_KEY=window.GARAGE_CONFIG&&GARAGE_CONFIG.supabaseAnonKey||'';
+const LS_KEY='garage.state.v1';
+let sb=null,user=null,syncState='local',pushT=null,lastPushed=0;
+S.updatedAt=S.updatedAt||0;
+try{const ls=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(ls&&Array.isArray(ls.vehicles))S=ls}catch(e){}
+function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast('Storage is full: remove a photo')}}
+function save(){S.updatedAt=Date.now();saveLocal();schedulePush()}
+function schedulePush(){if(!sb||!user)return;clearTimeout(pushT);pushT=setTimeout(push,1200)}
+async function push(){
+  if(!sb||!user)return;if(!navigator.onLine){setSync('offline');return}
+  setSync('syncing');
+  const {error}=await sb.from('garage').upsert({user_id:user.id,data:S,updated_at:new Date(S.updatedAt).toISOString()});
+  if(error){setSync('error');console.warn(error);return}
+  lastPushed=S.updatedAt;setSync('synced');
+}
+async function pull(){
+  if(!sb||!user)return;setSync('syncing');
+  const {data,error}=await sb.from('garage').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+  if(error){setSync('error');console.warn(error);return}
+  if(!data){await push();return}
+  const remoteAt=new Date(data.updated_at).getTime();
+  if(remoteAt>(S.updatedAt||0)){S=data.data;S.updatedAt=remoteAt;saveLocal();render()}
+  else if((S.updatedAt||0)>remoteAt){await push();return}
+  setSync('synced');
+}
+function setSync(s){syncState=s;const d=document.getElementById('syncdot');if(d){d.dataset.s=s;d.title={local:'Not syncing',syncing:'Syncing…',synced:'Synced',offline:'Offline: will sync later',error:'Sync problem'}[s]||s}}
+async function initSync(){
+  if(!SB_URL||!SB_KEY||!window.supabase)return setSync('local');
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  const {data}=await sb.auth.getSession();user=data.session?data.session.user:null;
+  sb.auth.onAuthStateChange((_e,sess)=>{user=sess?sess.user:null;if(user)pull();else setSync('local')});
+  if(user)pull();else setSync('local');
+}
+addEventListener('online',()=>{if(user)pull()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
+function backupFile(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='garage-log-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const restorePicker=document.createElement('input');restorePicker.type='file';restorePicker.accept='application/json,.json';restorePicker.hidden=true;document.body.appendChild(restorePicker);
+restorePicker.addEventListener('change',()=>{const f=restorePicker.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.vehicles))throw 0;S=d;save();closeSheet();render();toast('Backup restored')}catch(e){toast('That file isn’t a Garage Log backup')}restorePicker.value=''};r.readAsText(f)});
+const num=s=>{const n=parseFloat(String(s).replace(/[^0-9.]/g,''));return isNaN(n)?null:n};
+
+document.addEventListener('click',e=>{
+  if(e.target===$('#sheet')){if(!$('#sheetIn form'))closeSheet();return}
+  const t=e.target.closest('button');if(!t)return;
+  const d=t.dataset;
+  if(d.tab){hist=[];go({v:d.tab},false)}
+  else if(d.back!==undefined)back();
+  else if(d.detail)go({v:'detail',id:d.detail});
+  else if(d.logitem)go({v:'log',item:d.logitem});
+  else if(d.sheet)sheet(d.sheet);
+  else if(d.submit)doSubmit(document.getElementById(d.submit));
+  else if(d.htab){homeTab=d.htab;render()}
+  else if(d.close!==undefined)closeSheet();
+  else if(d.backup!==undefined)backupFile();
+  else if(d.restore!==undefined)restorePicker.click();
+  else if(d.syncnow!==undefined){pull().then(()=>{sheet('settings');toast(syncState==='synced'?'Synced':'Sync problem')})}
+  else if(d.signout!==undefined){sb&&sb.auth.signOut().then(()=>{sheet('settings');toast('Signed out')})}
+  else if(d.signup!==undefined){const e=$('#ae').value.trim(),p=$('#ap').value;if(!e||p.length<6){toast('Enter an email and a 6+ character password');return}
+    sb.auth.signUp({email:e,password:p}).then(({data,error})=>{if(error){toast(error.message);return}if(data.session){toast('Account created');sheet('settings')}else toast('Check your email to confirm, then sign in')})}
+  else if(d.scroll){const e=document.getElementById(d.scroll);if(e)e.scrollIntoView({behavior:'smooth'})}
+  else if(d.photo!==undefined)picker.click();
+  else if(d.rmphoto!==undefined){delete V().photo;closeSheet();render();save()}
+  else if(d.plan){const v=V();v.plan=d.plan;if(route.v==='detail'&&v.custom)delete v.custom[route.id];closeSheet();render();save();toast('Schedule: '+{factory:'Factory',enth:'Enthusiast',strict:'Whichever first'}[d.plan])}
+  else if(d.edit)sheet('edit',d.edit);
+  else if(d.ivreset!==undefined){const v=V();if(v.custom)delete v.custom[route.id];closeSheet();render();save()}
+  else if(d.v){S.active=d.v;V().seen=Date.now();closeSheet();hist=[];draft={lights:[],batt:'',codes:'',notes:''};go(d.go==='detail'?{v:'detail',id:d.id}:{v:d.go||(route.v==='detail'||route.v==='garage'?'home':route.v)},d.go==='detail')}
+  else if(d.gsort){S.gsort=d.gsort;render()}
+  else if(d.rmveh)sheet('rmveh',d.rmveh);
+  else if(d.rmvehok){const id=d.rmvehok;S.vehicles=S.vehicles.filter(x=>x.id!==id);S.log=S.log.filter(l=>l.veh!==id);S.scans=(S.scans||[]).filter(l=>l.veh!==id);if(S.active===id)S.active=S.vehicles[0]?.id;closeSheet();if(!S.vehicles.length){S.vehicles=[];}render();save();toast('Vehicle removed')}
+  else if(d.rm){S.log=S.log.filter(l=>l.id!==d.rm);closeSheet();render();save();toast('Record deleted')}
+  else if(t.hasAttribute('data-delveh')){const id=V().id;S.vehicles=S.vehicles.filter(x=>x.id!==id);S.log=S.log.filter(l=>l.veh!==id);S.active=S.vehicles[0]?.id;closeSheet();go({v:'home'},false);save()}
+  else if(t.id==='csv'){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';const rows=[['Vehicle','Date','Service','Mileage','Cost','Done by','Notes']].concat(S.log.map(l=>{const v=S.vehicles.find(x=>x.id===l.veh);const it=v&&itemOf(v,l.item);return[v?v.name:l.veh,l.date,it?it[1]:l.item,l.mi??'',l.cost??'',l.who,l.notes]}));navigator.clipboard.writeText(rows.map(r=>r.map(q).join(',')).join('\n')).then(()=>toast('History copied'),()=>toast('Copy blocked here'))}
+});
+document.addEventListener('submit',e=>{e.preventDefault();doSubmit(e.target)});
+function doSubmit(f){if(!f)return;
+  if(f.id==='authf'){if(!sb){toast('Sync isn\u2019t set up');return}const e=$('#ae').value.trim(),p=$('#ap').value;
+    sb.auth.signInWithPassword({email:e,password:p}).then(({error})=>{if(error){toast(error.message);return}toast('Signed in');setTimeout(()=>sheet('settings'),600)});return}
+  if(f.id==='ql'){const v=V(),id=route.id,mi=num($('#qm').value);
+    S.log.push({id:Date.now().toString(36),veh:v.id,item:id,date:$('#qd').value||today(),mi,cost:num($('#qc').value),who:$('#qw').value,notes:$('#qn').value.trim()});
+    if(mi!=null&&(v.odo==null||mi>v.odo)){v.odo=mi;v.odoDate=today()}
+    render();save();toast('Record saved');return}
+  if(f.id==='edf'){const l=S.log.find(y=>y.id===f.dataset.id);if(l){l.date=$('#ed').value||l.date;l.mi=num($('#em').value);l.cost=num($('#ec').value);l.who=$('#ew').value;l.notes=$('#en').value.trim();const v=S.vehicles.find(x=>x.id===l.veh);if(v&&l.mi!=null&&(v.odo==null||l.mi>v.odo)){v.odo=l.mi;v.odoDate=today()}}
+    closeSheet();render();save();toast('Record updated');return}
+  if(f.id==='ivf'){const v=V(),mi=num($('#im').value),mo=num($('#io').value);v.custom=v.custom||{};
+    if(mi==null&&mo==null)delete v.custom[route.id];else v.custom[route.id]=[mi,mo];
+    closeSheet();render();save();toast('Interval saved');return}
+  if(f.id==='vef'){const v=V(),n=$('#vn').value.trim(),o=num($('#vo').value),y=num($('#vy').value);
+    if(n)v.name=n;v.sub=$('#vs').value.trim();if(o!=null&&o!==v.odo){v.odo=o;v.odoDate=today()}if(y)v.amy=y;
+    closeSheet();render();save();toast('Vehicle updated');return}
+
+  if(f.id==='f'){const v=V(),mi=num($('#fm').value),id=$('#fi').value;
+    S.log.push({id:Date.now().toString(36),veh:v.id,item:id,date:$('#fd').value||today(),mi,cost:num($('#fc').value),who:$('#fw').value,notes:$('#fn').value.trim()});
+    if(mi!=null&&(v.odo==null||mi>v.odo)){v.odo=mi;v.odoDate=today()}
+    save();toast('Saved: '+itemOf(v,id)[1]);hist=[{v:'status'}];go({v:'detail',id},false)}
+  else if(f.id==='odof'){const v=V(),n=num($('#oi').value),y=num($('#oy').value);if(n!=null){v.odo=n;v.odoDate=today()}if(y)v.amy=y;closeSheet();render();save()}
+  else if(f.id==='addf'){const n=$('#an').value.trim();if(!n)return;const id='v'+Date.now().toString(36);S.vehicles.push({id,name:n,sub:$('#as').value.trim()||'Generic schedule',tpl:'gen',odo:num($('#ao').value),odoDate:num($('#ao').value)!=null?today():null,plan:'enth'});S.active=id;closeSheet();go({v:'home'},false);save()}
+}
+function keepDraft(){const g=id=>{const e=document.getElementById(id);return e?e.value:null};if(g('sb')!=null){draft.batt=g('sb');draft.codes=g('sc');draft.notes=g('sn')}}
+document.addEventListener('input',e=>{if(['sb','sc','sn'].includes(e.target.id)){keepDraft();if(e.target.id==='sb'){const b=e.target.closest('.bbox'),n=parseFloat(e.target.value);b.classList.toggle('low',!!n&&n<12.2)}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('form input')){e.preventDefault();doSubmit(e.target.form);return}if(e.key==='Escape')closeSheet()});
+
+const SR=[['Bimmerpost: BMW cuts oil interval to 10k for 2014+ 3 and 4 Series','https://f30.bimmerpost.com/forums/showthread.php?p=21211606'],['BMW CBS interval chart (brake fluid, spark plugs)','https://bmwtechinfo.bmwgroup.com/sib_attachments/B000217%20Attachment%202%20CBS%20intervals%20Rev5%207_20.pdf'],['FCP Euro: BMW lifetime transmission fluid isn\u2019t lifetime (ZF interval)','https://www.fcpeuro.com/blog/bmw-lifetime-transmission-fluid-isnt-lifetime'],['Turner Motorsport: 8HP service every 50k (fits F36 440i)','https://www.turnermotorsport.com/p-554535-automatic-transmission-service-kit-8hp/'],['ECS Tuning: F3X 340i/440i xDrive 60k service kit contents','https://www.ecstuning.com/b-genuine-bmw-parts/60k-mile-service-kit/60ksrvkt/'],['FCP Euro: B58 known issues (oil filter housing, cooling, valve cover)','https://www.fcpeuro.com/BMW-parts/b58-engine/'],['Euro Premium Parts: B58 cooling parts replaced as a set ~80k','https://europremiumparts.com/en-pl/blogs/bmw-buying-guides/bmw-b58-engine-guide-reliability-common-problems-tuning-potential'],['BMW of Milwaukee North: cabin filter & brake fluid timing','https://www.bmwofmilwaukeenorth.com/research-hub/2026-bmw-3-series-maintenance-schedule/'],['Cadillac SRX owner manual, maintenance schedule (2010 generation)','https://www.manualsdir.com/manuals/66486/cadillac-srx-2010.html?page=427'],['GM V6 timing chain stretch & oil life monitor (SRX 2010\u20132016)','https://www.go-parts.com/garage/obd-p0008-cadillac-srx-2010-2016'],['BITOG: 3.6 LFX owners running 5k oil changes','https://bobistheoilguy.com/forums/threads/2017-gm-3-6.358865/page-2'],['BITOG: 6T70 drain & fill intervals on the 3.6 LFX','https://bobistheoilguy.com/forums/threads/2012-lacrosse-6t70-factory-fill-change-94k-miles.309383/'],['Jalopnik: do \u201csealed\u201d transmissions need fluid changes?','https://jalopnik.com/1876471/sealed-transmission-change-fluid/']];
+render();
+initSync();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/*app-end*/
+}
+</script>
+</div>
+</body>
+</html>
