@@ -313,6 +313,25 @@ svg.i{stroke-width:1.5}
 .hchips button{flex:1 1 auto;justify-content:center;padding:0 6px!important;font-size:13px!important;position:relative}
 .hchips .cnt{position:absolute;top:-7px;right:-5px;min-width:17px;height:17px;font-size:10.5px;box-shadow:0 0 0 2px #000}
 </style>
+<style id="vehicle">
+.vbody{padding:12px 16px 22px}
+.vstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--tile);border-radius:12px;margin-bottom:12px}
+.vstats button{padding:12px 10px;text-align:left;display:block;border-left:1px solid var(--line);min-height:64px}
+.vstats button:first-child{border-left:0}
+.vstats span{display:block;color:var(--mute);font-size:12px}
+.vstats b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;vertical-align:bottom}
+.vstats small{font-size:12px;color:var(--mute);margin-left:3px}
+.vlist{background:var(--tile);border-radius:12px;padding:0 14px;margin-bottom:14px}
+.vrow2{display:grid;grid-template-columns:28px minmax(0,1fr) 18px;gap:10px;align-items:center;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--line);min-height:52px}
+.vrow2:last-child{border-bottom:0}
+.vrow2 .vi{color:var(--mute)}.vrow2 svg.i{width:20px;height:20px}
+.vrow2 .vl span{display:block;font-size:12px;color:var(--mute)}
+.vrow2 .vl b{display:block;font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrow2 .vl b span{display:inline;font-size:14.5px}.vrow2 .vl b .due2{display:block;font-size:12.5px;white-space:normal}
+.vrow2>svg:last-child{color:#6b6c70;width:16px;height:16px}
+.photo{min-height:170px}
+.vrow2 .vl b .c-o{color:var(--redt)}.vrow2 .vl b .c-s{color:var(--org)}.vrow2 .vl b .c-g{color:var(--grn)}
+</style>
 <script type="application/json" id="state" data-own>{"active":null,"vehicles":[],"log":[],"gsort":"recent"}</script>
 <script data-own>
 {
@@ -460,7 +479,7 @@ const $r=c=>c?'$'+c[0].toLocaleString('en-US')+'–$'+c[1].toLocaleString('en-US
 let route={v:'dash'},hist=[],homeTab='alerts';
 function go(r,push=true){if(push)hist.push(route);route=r;render();scrollTo(0,0)}
 function back(){route=hist.pop()||{v:'dash'};render();scrollTo(0,0)}
-const TABS=[['garage','garage','Garage'],['home','car','Vehicle'],['dash','home','Home'],['status','list','Status'],['history','clock','History']];
+const TABS=[['garage','garage','Garage'],['status','list','Status'],['dash','home','Home'],['history','clock','History'],['log','plus','Log']];
 
 function planFor(v){
   const amy=v.amy||12000,out=[];
@@ -494,10 +513,10 @@ function render(){
   const titles={dash:'Home',garage:'Garage',home:esc(v.name),status:'Vehicle Status',log:'Log a Service',history:'Service History',info:'Where intervals come from',detail:'Details'};
   const isHome=route.v==='home';
   $('#top').className='top'+(isHome?' home':'')+(route.v==='dash'?' blk':'');
-  $('#top').innerHTML=(route.v==='detail'?`<button data-back aria-label="Back">${ic('back')}</button>`:route.v==='garage'?`<button data-sheet="settings" aria-label="Settings">${ic('gear')}</button>`:isHome?`<button data-tab="status" aria-label="Vehicle issues" style="position:relative">${ic('bell')}${o.length+s.length?'<span style="position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red)"></span>':''}</button>`:`<span></span>`)+`<h1>${titles[route.v]}</h1>`+(isHome||route.v==='status'?`<button data-sheet="veh" aria-label="Switch vehicle">${ic('cars')}</button>`:route.v==='garage'?`<button data-sheet="veh" aria-label="Add vehicle">${ic('plus')}</button>`:route.v==='dash'?`<button data-sheet="settings" aria-label="Settings and sync" style="position:relative">${ic('gear')}<span id="syncdot" data-s="${syncState}"></span></button>`:'<span></span>');
+  $('#top').innerHTML=(route.v==='detail'?`<button data-back aria-label="Back">${ic('back')}</button>`:route.v==='garage'?`<button data-sheet="settings" aria-label="Settings">${ic('gear')}</button>`:isHome?`<button data-tab="garage" aria-label="Back to Garage">${ic('back')}</button>`:`<span></span>`)+`<h1>${titles[route.v]}</h1>`+(isHome||route.v==='status'?`<button data-sheet="veh" aria-label="Switch vehicle">${ic('cars')}</button>`:route.v==='garage'?`<button data-sheet="veh" aria-label="Add vehicle">${ic('plus')}</button>`:route.v==='dash'?`<button data-sheet="settings" aria-label="Settings and sync" style="position:relative">${ic('gear')}<span id="syncdot" data-s="${syncState}"></span></button>`:'<span></span>');
   $('#upd').textContent=v.odo!=null?'Mileage updated '+(v.odoDate?fdate(v.odoDate):'')+' · '+fmt(v.odo)+' mi':'Tap Mileage to enter the current odometer';
   $('#upd').hidden=!(isHome||route.v==='status');
-  $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" ${route.v===t[0]||(route.v==='detail'&&t[0]==='status')||((route.v==='log'||route.v==='info')&&t[0]==='home')?'aria-current="page"':''}>${ic(t[1])}<span>${t[2]}</span></button>`).join('');
+  $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" ${route.v===t[0]||(route.v==='detail'&&t[0]==='status')||(route.v==='home'&&t[0]==='garage')||(route.v==='info'&&t[0]==='status')?'aria-current="page"':''}>${ic(t[1])}<span>${t[2]}</span></button>`).join('');
   const V_=$('#view');
   if(route.v==='dash'){
     const all=S.vehicles.flatMap(planFor);
@@ -546,25 +565,28 @@ function render(){
   }
   else if(route.v==='home'){
     const bad=o.length,warn=s.length,nt=st.filter(x=>x.s.k==='n').length;
-    const lit=null;
-    const ban=lit?['Warning light on',lit.map(lname).join(', ')+' · Check now','var(--red)','warn']:bad?[bad>1?'Multiple issues':'Service overdue','Check now','var(--red)','warn']:warn?['Service due soon','Check now','var(--org)','warn']:nt===st.filter(x=>x.s.k!=='i').length?['Start your log','Log past services to track them','#55565b','plus']:['All services on track','View status','var(--grn)','check'];
+    const ban=bad?[bad>1?'Multiple issues':'Service overdue','Check now','var(--red)','warn']:warn?['Service due soon','Check now','var(--org)','warn']:nt===st.filter(x=>x.s.k!=='i').length?['Start your log','Log past services to track them','#55565b','plus']:['All services on track','View status','var(--grn)','check'];
     const next=st.filter(x=>'osg'.includes(x.s.k)).sort((a,b)=>({o:0,s:1,g:2})[a.s.k]-({o:0,s:1,g:2})[b.s.k]||((a.s.date||Infinity)-(b.s.date||Infinity)))[0];
-    const stTxt=bad?`<span class="bad">${bad>1?'Multiple issues':'1 item overdue'}</span>`:warn?`<span class="warn">Check soon</span>`:`<span class="ok">No issues</span>`;
-    const icons=[...o,...s].slice(0,4).map(x=>`<span class="c-${x.s.k}">${ic(iconFor(x.it))}</span>`).join('')||`<span class="c-g">${ic('check')}</span>`;
-    const L=S.log.filter(l=>l.veh===v.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
-    const Li=L&&itemOf(v,L.item);
+    const stWord=bad?['c-o',bad+' overdue']:warn?['c-s',warn+' due soon']:nt===st.filter(x=>x.s.k!=='i').length?['c-n','Not tracked']:['c-g','No issues'];
+    const LL=S.log.filter(l=>l.veh===v.id).sort((a,b)=>b.date.localeCompare(a.date)),L=LL[0],Li=L&&itemOf(v,L.item);
+    const p=photoOf(v);
+    const row=(attrs,icon,label,val,cls='')=>`<button class="vrow2" ${attrs}><span class="vi">${ic(icon)}</span><span class="vl"><span>${label}</span><b class="${cls}">${val}</b></span>${ic('chev')}</button>`;
     V_.innerHTML=`<div class="hero"><button class="banner" data-tab="status"><span class="ic" style="background:${ban[2]}">${ic(ban[3])}</span><span><b>${ban[0]}</b><span>${ban[1]}</span></span></button>
-    <div class="photo">${v.photo&&/^data:image\//.test(v.photo)?`<img src="${esc(v.photo)}" alt="${esc(v.name)}">`:CAR}
-      <button class="phbtn" data-photo>${ic('cam')}<span>${v.photo?'Change photo':'Add a photo'}</span></button></div></div>
-    <div class="tiles">
-      <button class="tile" data-tab="status"><span><b>Status</b>${stTxt}</span><span class="icons">${icons}</span></button>
-      <button class="tile" data-sheet="odo"><span><b>Mileage</b><span class="sub">${v.odoDate?'Updated '+fdate(v.odoDate):'Tap to set'}</span></span><span class="row2"><span>${ic('odo')}</span><span class="big">${v.odo!=null?fmt(v.odo):'—'}<small>mi</small></span></span></button>
-      <div class="minis"><button class="mini" data-tab="history" aria-label="Service history">${ic('clock')}</button><button class="mini white" data-tab="log" aria-label="Log a service">${ic('plus')}</button>
-        <button class="mini" data-sheet="plan" style="grid-column:1/-1" aria-label="Change schedule"><span style="display:flex;gap:10px;align-items:center">${ic('cal')}<span style="font-weight:600">${{factory:'Factory',enth:'Enthusiast',strict:'Whichever first'}[v.plan]}</span></span></button></div>
-      <button class="tile" ${next?`data-detail="${esc(next.it[0])}"`:'data-tab="log"'}><span><b>Next service</b><span class="sub ${next&&next.s.k!=='g'?'c-'+next.s.k:''}">${next?esc(next.it[1]):'Nothing tracked yet'}</span></span><span class="row2"><span class="${next?'c-'+next.s.k:''}">${ic(next?iconFor(next.it):'wrench')}</span><span class="sub" style="text-align:right">${next?esc(next.s.txt):'Log a service'}</span></span></button>
-      <button class="tile wide" data-tab="history"><span><b>Last service</b><span class="sub">${L?esc(Li?Li[1]:L.item)+' · '+fdate(L.date)+(L.mi!=null?' · '+fmt(L.mi)+' mi':''):'Nothing logged yet'}</span></span></button>
-    </div>
-    <section class="sec" style="padding-top:4px"><button class="gbtn" data-sheet="vedit">Edit ${esc(v.name)} · ${esc(v.sub)}</button></section>`;
+    <div class="photo">${p?`<img src="${esc(p)}" alt="${esc(v.name)}">`:CAR}<button class="phbtn" data-photo>${ic('cam')}<span>${v.photo?'Change photo':'Add a photo'}</span></button></div></div>
+    <div class="vbody">
+      <div class="vstats">
+        <button data-sheet="odo"><span>Mileage</span><b>${v.odo!=null?fmt(v.odo):'Add'}</b><small>${v.odo!=null?'mi':''}</small></button>
+        <button data-tab="status"><span>Status</span><b class="${stWord[0]}">${stWord[1]}</b></button>
+        <button data-sheet="plan"><span>Schedule</span><b>${{factory:'Factory',enth:'Enthusiast',strict:'First due'}[v.plan]}</b></button>
+      </div>
+      <div class="vlist">
+        ${next?row(`data-detail="${esc(next.it[0])}"`,iconFor(next.it),'Next service',esc(next.it[1])+'<span class="due2 '+('c-'+next.s.k)+'">'+esc(next.s.txt)+'</span>'):row('data-tab="status"','list','Next service','Nothing tracked yet')}
+        ${row('data-tab="history"','clock','Last service',L?esc(Li?Li[1]:L.item)+' · '+fdate(L.date):'Nothing logged yet')}
+        ${row('data-tab="history"','book','Service history',LL.length+' record'+(LL.length===1?'':'s'))}
+        ${row('data-sheet="vedit"','gear','Vehicle details',esc(v.sub||'Add year, engine…'))}
+      </div>
+      <button class="wbtn" data-tab="log">Log a service</button>
+    </div>`;
   }
   else if(route.v==='status'){
     const row=x=>`<button class="it" data-detail="${esc(x.it[0])}"><span class="c-${x.s.k}">${ic(iconFor(x.it))}</span><span><b>${esc(x.it[1])}</b><span class="${x.s.k==='o'||x.s.k==='s'?'c-'+x.s.k:''}">${esc(x.s.txt)}</span></span><span class="r">${ic('chev')}</span></button>`;
