@@ -218,6 +218,101 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<style id="clean">
+/* clean + compact layer: smaller type, calmer headings, tighter spacing */
+:root{--line:#303136}
+body{font-size:15px;line-height:1.45}
+.top{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:8px}
+.top h1{font-size:17px!important;font-weight:600}
+.top button svg.i{width:24px;height:24px}
+.upd{font-size:13px!important;padding:6px 16px!important}
+svg.i{stroke-width:1.5}
+/* section headings: sentence case, smaller */
+.sh{margin-bottom:4px}
+.sh h2{font-size:20px!important;font-weight:600;text-transform:none;letter-spacing:0}
+.sh button{font-size:14px;text-transform:none;font-weight:600}
+.sub2{font-size:12.5px!important;font-weight:600;letter-spacing:.02em;margin-top:14px!important}
+.sec{padding:18px 16px 4px}.sec+.sec{padding-top:24px}
+.note{font-size:13px!important;line-height:1.45}
+.empty{font-size:14px;padding:14px 0}
+/* rows */
+.it{gap:12px;padding:13px 0}
+.it b{font-size:15.5px!important;font-weight:600}
+.it span{font-size:13.5px!important}
+.it .r{font-size:14px!important}
+.it svg.i{width:22px;height:22px}
+.it.nt{grid-template-columns:46px minmax(0,1fr) auto}
+.it .th{width:46px!important;height:34px!important}
+.it .cost{font-size:14px!important}
+.it.hr{grid-template-columns:34px minmax(0,1fr) auto;padding:12px 0}
+.it.hr svg{width:22px!important;height:22px!important}
+/* banner */
+.banner{gap:14px;padding:11px 14px;border-radius:12px}
+.banner .ic{width:38px;height:38px;border-radius:8px}.banner .ic svg{width:22px;height:22px}
+.banner b{font-size:16px!important}.banner span{font-size:13.5px!important}
+/* vehicle tiles */
+.tiles{gap:12px;padding:14px 16px}
+.tile{padding:14px;min-height:122px;border-radius:12px}
+.tile b{font-size:16px!important}
+.tile .sub,.tile span.sub{font-size:13.5px!important}
+.big{font-size:clamp(24px,7vw,34px)!important}.big small{font-size:14px!important}
+.icons svg{width:24px!important;height:24px!important}
+.row2 svg{width:20px!important;height:20px!important}
+.mini{min-height:60px;border-radius:12px}.mini svg{width:24px!important;height:24px!important}
+.mini span{font-size:14px}
+.phbtn{font-size:13px;min-height:32px}
+/* home */
+.homev{padding-top:10px}
+.hchips{gap:6px;margin-bottom:14px}
+.hchips button{min-height:36px!important;padding:0 11px!important;font-size:13.5px!important;border-radius:10px!important;gap:6px!important}
+.hchips .cnt{min-width:18px;height:18px;font-size:11px;padding:0 5px}
+.hcard{aspect-ratio:16/8.6!important}
+.gcard .nm{left:16px;bottom:12px}
+.gcard .nm b{font-size:clamp(22px,6.4vw,28px)!important;font-weight:600}
+.gcard .nm span{font-size:12.5px!important}
+.gcard .nm .pill{font-size:11px!important;padding:1px 7px}
+.hgrid{gap:10px}.hgrid .hcard{aspect-ratio:4/3.4!important}.hgrid .hcard .nm b{font-size:14.5px!important}.hgrid .hcard .nm span{font-size:11.5px!important}
+.hgrp{margin-bottom:18px}
+.hint{font-size:14px;min-height:42px}
+.bud{padding:16px;border-radius:12px}.bud b{font-size:clamp(28px,8.4vw,36px)!important}.bud .lbl{font-size:13px!important}
+.br{font-size:12.5px}
+.rnote{margin-left:46px!important;font-size:12.5px!important}
+.homev .wbtn{font-size:15px}
+/* garage */
+.chips{gap:8px}.chips button{min-height:38px;font-size:14px;border-radius:10px}
+.gx{width:36px;height:36px;top:10px;right:10px}.gx svg{width:17px;height:17px}
+.gadd{min-height:72px;font-size:15px}
+.gwrap{margin-bottom:12px}
+/* detail */
+.det{padding:22px 16px 20px}
+.det .bigi{margin:4px 0 20px}.det .bigi svg{width:64px!important;height:64px!important}
+.det h2{font-size:clamp(21px,6vw,24px)!important;margin-bottom:12px}
+.rule{margin-bottom:14px}
+.det h3{font-size:16px;margin-top:14px}.det .due{font-size:15px!important}
+.det p{font-size:14.5px}
+.qlog{padding:14px;border-radius:12px}.qlog .qh{font-size:16px}
+.cmp button{min-height:84px;padding:10px}.cmp i{font-size:11.5px}.cmp button b{font-size:14px!important}.cmp button span{font-size:12px!important}
+.cbox{font-size:14px;padding:10px 14px}
+/* forms: 16px inputs keep iPhone from zooming */
+.frm{padding:16px}.frm label{font-size:12px!important;margin:12px 0 5px}
+.frm input,.frm select{min-height:44px;font-size:16px;border-radius:8px;padding:8px 12px}
+.wbtn{min-height:48px!important;font-size:15.5px!important;text-transform:none;font-weight:600;border-radius:10px}
+.gbtn{min-height:44px;font-size:14.5px;border-radius:10px}
+.seg button{min-height:36px;font-size:13.5px}
+.sheet h2{font-size:19px}
+.vbtn{padding:12px 0;font-size:15px}.vbtn small{font-size:13px}
+/* tab bar */
+.tabbar{padding:7px 0 calc(7px + env(safe-area-inset-bottom))}
+.tabbar button{min-height:48px;font-size:10.5px;gap:3px}
+.tabbar button svg{width:25px!important;height:25px!important}
+.tabbar button[data-tab=dash] svg{width:28px!important;height:28px!important}
+.tabbar button[aria-current=page]::after{bottom:-3px;width:24px;height:2.5px}
+.app{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+.toast{font-size:14px;padding:8px 14px}
+.hchips{display:flex!important;overflow:visible!important;margin:0 0 14px!important;padding:7px 0 0!important;gap:6px!important}
+.hchips button{flex:1 1 auto;justify-content:center;padding:0 6px!important;font-size:13px!important;position:relative}
+.hchips .cnt{position:absolute;top:-7px;right:-5px;min-width:17px;height:17px;font-size:10.5px;box-shadow:0 0 0 2px #000}
+</style>
 <script type="application/json" id="state" data-own>{"active":null,"vehicles":[],"log":[],"gsort":"recent"}</script>
 <script data-own>
 {
@@ -489,7 +584,7 @@ function render(){
     const head=x.k==='o'?`Your ${esc(v.name)} is overdue for this`:x.k==='s'?`Your ${esc(v.name)} needs this soon`:x.k==='n'?'Log when this was last done':esc(it[1]);
     const cuTxt=cu?[cu[0]!=null?fmt(cu[0])+' mi':'',cu[1]!=null?cu[1]+' mo':''].filter(Boolean).join(' / '):'';
     V_.innerHTML=`<div class="det"><div class="bigi c-${x.k==='i'?'n':x.k}">${ic(iconFor(it))}</div><h2>${head}</h2><div class="rule"></div>
-    <h3>${esc(it[1])}</h3><div class="due c-${x.k==='i'?'n':x.k}">${esc(x.txt)}</div>
+    ${head!==esc(it[1])?`<h3>${esc(it[1])}</h3>`:''}<div class="due c-${x.k==='i'?'n':x.k}">${esc(x.txt)}</div>
     ${it[5]?`<p>${esc(it[5])}</p>`:''}
     <form class="frm qlog" id="ql"><b class="qh">Add a record</b>
       <div class="two"><div><label for="qd">Date done</label><input id="qd" type="date" value="${today()}"></div><div><label for="qm">Mileage</label><input id="qm" inputmode="numeric" value="${v.odo!=null?v.odo:''}" placeholder="e.g. 79,300"></div></div>
